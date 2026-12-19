@@ -32,7 +32,7 @@ void registerMcpTools() {
     "Control ESP32 onboard LEDs",
     "{\"type\":\"object\",\"properties\":{\"state\":{\"type\":\"string\",\"enum\":[\"on\",\"off\",\"blink\"]}},\"required\":[\"state\"]}",
     [](const String& args) {
-      DynamicJsonDocument doc(256);
+      MCP_JSON_DOC(doc, 256);
       deserializeJson(doc, args);
       String state = doc["state"].as<String>();
       

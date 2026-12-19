@@ -11,6 +11,21 @@
 #include <functional>
 
 /* *
+ * ArduinoJson v6/v7 compatibility helpers
+ * ArduinoJson 7 removed DynamicJsonDocument's size semantics and the
+ * createNestedObject()/createNestedArray() APIs. These helpers let the library
+ * compile cleanly with both major versions.
+ * Usage: MCP_JSON_DOC(doc, 1024);  ->  JsonDocument on v7, DynamicJsonDocument on v6
+ * Note: brace-initialization is used on v6 on purpose; parenthesized
+ * initialization would be parsed as a member-function declaration when used
+ * at class scope (most vexing parse). */
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+  #define MCP_JSON_DOC(var, capacity) JsonDocument var
+#else
+  #define MCP_JSON_DOC(var, capacity) DynamicJsonDocument var{capacity}
+#endif
+
+/* *
  * WebSocketMCP Class
  * Encapsulates WebSocket connection and communication with MCP server */
 class WebSocketMCP {
@@ -53,6 +68,13 @@ public:
       isError = error;
     }
 
+    // Constructor from a raw string literal. Without this overload a call such
+    // as ToolResponse("{\"error\":\"...\"}", true) would be ambiguous between
+    // the (const String&, bool) and (bool, const String&) constructors,
+    // because const char* converts to both String and bool.
+    ToolResponse(const char *textContent, bool error = false)
+        : ToolResponse(String(textContent), error) {}
+
     // New constructor: used to handle parameters of bool and String types
     ToolResponse(bool error, const String& message) {
       ToolContentItem item;
@@ -89,71 +111,81 @@ public:
       serializeJson(variant, variantJson);
       return ToolParams(variantJson);
     }
-    
+
+    // NOTE: inside const methods, doc.is<JsonObject>() always returns false,
+    // because a const JsonDocument exposes a JsonVariantConst view which can
+    // never produce a *writable* JsonObject. All lookups below therefore go
+    // through JsonObjectConst / JsonArrayConst, which work on both
+    // ArduinoJson v6 and v7 (previously every get<T>() silently returned the
+    // default value).
+
     template<typename T>
     T get(const String& key, T defaultValue) const {
-      if (!valid || !doc.is<JsonObject>() || !doc.as<JsonObjectConst>().containsKey(key)) {
+      JsonObjectConst obj = getAsJsonObject();
+      if (obj.isNull() || !obj.containsKey(key)) {
         return defaultValue;
       }
-      return doc.as<JsonObjectConst>()[key].as<T>();
+      return obj[key].as<T>();
     }
-    
+
     JsonVariantConst getJsonValue(const String& key) const {
-      if (!valid || !doc.is<JsonObject>() || !doc.as<JsonObjectConst>().containsKey(key)) {
+      JsonObjectConst obj = getAsJsonObject();
+      if (obj.isNull() || !obj.containsKey(key)) {
         return JsonVariantConst();
       }
-      return doc.as<JsonObjectConst>()[key];
+      return obj[key];
     }
-    
+
     JsonArrayConst getJsonArray(const String& key) const {
-      if (!valid || !doc.is<JsonObject>() || !doc.as<JsonObjectConst>().containsKey(key) || !doc.as<JsonObjectConst>()[key].is<JsonArray>()) {
+      JsonObjectConst obj = getAsJsonObject();
+      if (obj.isNull() || !obj.containsKey(key) || !obj[key].is<JsonArrayConst>()) {
         return JsonArrayConst();
       }
-      return doc.as<JsonObjectConst>()[key].as<JsonArrayConst>();
+      return obj[key].as<JsonArrayConst>();
     }
-    
+
     bool isArray(const String& key) const {
-      if (!valid || !doc.is<JsonObject>() || !doc.as<JsonObjectConst>().containsKey(key)) {
-        return false;
-      }
-      return doc.as<JsonObjectConst>()[key].is<JsonArray>();
+      JsonObjectConst obj = getAsJsonObject();
+      return !obj.isNull() && obj.containsKey(key) && obj[key].is<JsonArrayConst>();
     }
-    
+
     size_t getArraySize(const String& key) const {
-      if (!valid || !doc.is<JsonObject>() || !doc.as<JsonObjectConst>().containsKey(key) || !doc.as<JsonObjectConst>()[key].is<JsonArray>()) {
+      JsonObjectConst obj = getAsJsonObject();
+      if (obj.isNull() || !obj.containsKey(key) || !obj[key].is<JsonArrayConst>()) {
         return 0;
       }
-      return doc.as<JsonObjectConst>()[key].as<JsonArrayConst>().size();
+      return obj[key].as<JsonArrayConst>().size();
     }
 
     // NEW: Method to check if the root of this ToolParams' document is a JSON object
     bool isJsonObject() const {
-      return valid && doc.is<JsonObject>();
+      return valid && !doc.as<JsonObjectConst>().isNull();
     }
 
     // NEW: Method to check if the root of this ToolParams' document is a JSON array
     bool isJsonArray() const {
-      return valid && doc.is<JsonArray>();
+      return valid && !doc.as<JsonArrayConst>().isNull();
     }
 
     // NEW: Method to get the root as a JsonObjectConst if it is one
     JsonObjectConst getAsJsonObject() const {
-      if (isJsonObject()) {
-        return doc.as<JsonObjectConst>();
+      if (!valid) {
+        return JsonObjectConst(); // Returns a null JsonObjectConst
       }
-      return JsonObjectConst(); // Returns a null JsonObjectConst
+      return doc.as<JsonObjectConst>();
     }
 
     // NEW: Method to get the root as a JsonArrayConst if it is one
     JsonArrayConst getAsJsonArray() const {
-      if (isJsonArray()) {
-        return doc.as<JsonArrayConst>();
+      if (!valid) {
+        return JsonArrayConst(); // Returns a null JsonArrayConst
       }
-      return JsonArrayConst(); // Returns a null JsonArrayConst
+      return doc.as<JsonArrayConst>();
     }
-    
+
     bool contains(const String& key) const {
-      return valid && doc.is<JsonObject>() && doc.as<JsonObjectConst>().containsKey(key);
+      JsonObjectConst obj = getAsJsonObject();
+      return !obj.isNull() && obj.containsKey(key);
     }
     
     String getDebugJson() const {
@@ -171,7 +203,7 @@ public:
     }
     
   private:
-    DynamicJsonDocument doc{2048}; // Adjust size as needed
+    MCP_JSON_DOC(doc, 2048); // Adjust size as needed
     bool valid = false;
   };
 

@@ -188,7 +188,7 @@ void WebSocketMCP::resetReconnectParams() {
 
 // Added a new method to process JSON-RPC messages
 void WebSocketMCP::handleJsonRpcMessage(const String &message) {
-  DynamicJsonDocument doc(1024);
+  MCP_JSON_DOC(doc, 1024);
   DeserializationError error = deserializeJson(doc, message);
   
   if (error) {
@@ -221,7 +221,7 @@ void WebSocketMCP::handleJsonRpcMessage(const String &message) {
       ",\"result\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"experimental\":{},\"prompts\":{\"listChanged\":false},\"resources\":{\"subscribe\":false,\"listChanged\":false},\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"" + serverName + "\",\"version\":\"1.0.0\"}}}";
     
     sendMessage(response);
-    Serial.println("[xiaozhi-mcp] Respond to initialize request")alize request");
+    Serial.println("[xiaozhi-mcp] Respond to initialize request");
     
     // Send initialized notifications
     sendMessage("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
@@ -285,15 +285,27 @@ void WebSocketMCP::handleJsonRpcMessage(const String &message) {
     }
     
     // Construct the response
-    DynamicJsonDocument responseDoc(2048);
+    MCP_JSON_DOC(responseDoc, 2048);
     responseDoc["jsonrpc"] = "2.0";
     responseDoc["id"] = id;
-    
+
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+    JsonObject result = responseDoc["result"].to<JsonObject>();
+#else
     JsonObject result = responseDoc.createNestedObject("result");
-    
+#endif
+
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+    JsonArray content = result["content"].to<JsonArray>();
+#else
     JsonArray content = result.createNestedArray("content");
+#endif
     for (const auto& item : toolResponse.content) {
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+      JsonObject contentItem = content.add<JsonObject>();
+#else
       JsonObject contentItem = content.createNestedObject();
+#endif
       contentItem["type"] = item.type;
       contentItem["text"] = item.text;
     }
@@ -390,7 +402,7 @@ size_t WebSocketMCP::getToolCount() {
 // Clear all tools
 void WebSocketMCP::clearTools() {
   _tools.clear();
-  Serial.println("[WebSocketMCP] All tools have been cleared") have been cleared");
+  Serial.println("[WebSocketMCP] All tools have been cleared");
 }
 
 // Format JSON strings, each key-value pair takes up one line
@@ -401,7 +413,7 @@ String WebSocketMCP::formatJsonString(const String &jsonStr) {
   }
 
   // 2. Try parsing JSON to make sure it works
-  DynamicJsonDocument doc(1024);
+  MCP_JSON_DOC(doc, 1024);
   DeserializationError error = deserializeJson(doc, jsonStr);
   
   if (error) {

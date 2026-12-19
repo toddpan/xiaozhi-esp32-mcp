@@ -1,0 +1,11 @@
+## ESP-IDF managed-component manifest for the xiaozhi-mcp library.
+##
+## Only used when the library is built with ESP-IDF (issue #2: ESP-IDF support).
+## It pulls in the Arduino core automatically as a managed component, so this
+## library can be used in a pure ESP-IDF project without any manual setup.
+##
+## If your project already provides the `arduino` component (for example an
+## arduino-esp32 checkout registered as a component), the dependency below is
+## satisfied by it and no extra download happens.
+dependencies:
+  espressif/arduino-esp32: "^3.1.0"

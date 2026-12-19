@@ -1,0 +1,6 @@
+# Required by the Arduino core component
+CONFIG_FREERTOS_HZ=1000
+CONFIG_COMPILER_CXX_EXCEPTIONS=y
+
+# Sane defaults for this example
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

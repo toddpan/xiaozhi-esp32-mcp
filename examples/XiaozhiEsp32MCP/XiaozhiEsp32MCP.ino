@@ -5,11 +5,13 @@
 
 /* ********* Configuration Items ************ */
 // WiFi settings
-const char* WIFI_SSID = "Xiaomi_10EE";
-const char* WIFI_PASS = "moto19tes84";
+const char* WIFI_SSID = "your-ssid";
+const char* WIFI_PASS = "your-password";
 
 // WebSocket MCP server address
-const char* MCP_ENDPOINT = "wss://api.xiaozhi.me/mcp/?token=eyJhbGciOiJFUzI11NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEzODMzOCwiYWdlbnRJZCI6ODQyNDAsImVuZHBvaW50SWQiOiJhZ2VudF84NDI0MCIsInB1cnBvc2UiOiJtY3AtZW5kcG9pbnQiLCJpYXQiOjE3NTE3OTE4NDF9.U4-FWlCgqUUaKtq6gB6HwczogI9eUhZXIm7aaSsmND6vVbvB7TP0shu4XdSYHMUuwUcOZrJX2M6YlS3yJNsdeA";
+// Get your personal MCP endpoint from the Xiaozhi console:
+// https://xiaozhi.me  ->  console  ->  your agent  ->  MCP access point
+const char* MCP_ENDPOINT = "wss://api.xiaozhi.me/mcp/?token=YOUR_PERSONAL_TOKEN";
 
 // Debugging information
 #define DEBUG_SERIAL Serial
@@ -146,7 +148,7 @@ void registerMcpTools() {
     [](const String& args) {
       // Analyze parameters
       DEBUG_SERIAL.println("[Tools] LED control:" + args);
-      DynamicJsonDocument doc(256);
+      MCP_JSON_DOC(doc, 256);
       DeserializationError error = deserializeJson(doc, args);
       
       if (error) {
@@ -212,7 +214,7 @@ void registerMcpTools() {
     "{\"properties\":{\"expression\":{\"title\":\"表达式\",\"type\":\"string\"}},\"required\":[\"expression\"],\"title\":\"calculatorArguments\",\"type\":\"object\"}",
     [](const String& args) {
        DEBUG_SERIAL.println("[Simple calculator:" + args);
-      DynamicJsonDocument doc(256);
+      MCP_JSON_DOC(doc, 256);
       deserializeJson(doc, args);
       
       String expr = doc["expression"].as<String>();

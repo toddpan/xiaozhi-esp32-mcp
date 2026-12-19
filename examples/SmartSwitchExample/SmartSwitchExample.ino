@@ -63,7 +63,7 @@ void registerMcpTools() {
     "Control six-channel relay",
     "{\"type\":\"object\",\"properties\":{\"relayIndex\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":6},\"state\":{\"type\":\"boolean\"}},\"required\":[\"relayIndex\",\"state\"]}",
     [](const String& args) {
-      DynamicJsonDocument doc(256);
+      MCP_JSON_DOC(doc, 256);
       deserializeJson(doc, args);
       
       int relayIndex = doc["relayIndex"].as<int>() - 1;  // Convert to 0-based index

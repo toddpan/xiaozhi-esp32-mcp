@@ -10,19 +10,97 @@ This library is the MCP client library for the ESP32 Xiaozhi platform. It connec
 - Flexible callback function mechanism
 - Support for the ESP32 platform
 
+## Dependencies
+
+This library depends on the following libraries (all available from the Arduino Library Manager):
+
+| Library | Registry name | Notes |
+|---|---|---|
+| ArduinoJson | `ArduinoJson` (bblanchon) | v6 or v7 both supported |
+| WebSockets | `WebSockets` (Markus Sattler) | provides `WebSocketsClient.h` |
+
+- **Arduino Library Manager (Method 1 below):** dependencies are resolved
+  automatically — the `depends` entry in `library.properties` makes the IDE
+  offer to install `ArduinoJson` and `WebSockets` together with this library
+  (fixes issue #1: `WebSocketsClient.h: No such file or directory`).
+- **Manual / ZIP installation (Method 2 below):** you must install
+  `ArduinoJson` and `WebSockets` yourself (see the troubleshooting section).
+
 ## Installation Guide
 
 ### Method 1: Using the Arduino Library Manager
 1. Open the Arduino IDE
 2. Click "Tools" -> "Manage Libraries..."
 3. Enter "xiaozhi_mcp" in the search box
-4. Click "Install"
+4. Click "Install" and accept the prompt to install the dependent libraries
+   (`ArduinoJson`, `WebSockets`)
 
 ### Method 2: Manual Installation
 1. Download the library's ZIP file
 2. Open the Arduino IDE
 3. Click "Project" -> "Import Libraries" -> "Add .ZIP Library..."
 4. Select the downloaded ZIP file
+5. Install the two dependencies as well (Library Manager):
+   - `ArduinoJson` by Benoit Blanchon
+   - `WebSockets` by Markus Sattler
+
+### PlatformIO
+
+Add the library and its dependencies to the `lib_deps` section of your
+`platformio.ini` (all examples under `examples/` already ship a ready-to-use
+`platformio.ini`):
+
+```ini
+[env:esp32dev]
+platform = espressif32
+board = esp32dev
+framework = arduino
+monitor_speed = 115200
+lib_deps =
+    bblanchon/ArduinoJson
+    links2004/WebSockets
+    https://github.com/toddpan/xiaozhi-esp32-mcp.git
+```
+
+### ESP-IDF
+
+Since v0.0.11 the library can also be built inside a pure **ESP-IDF (v5.x)**
+project — the Arduino core is pulled in automatically as the managed component
+`espressif/arduino-esp32` (see `idf_component.yml` and the modern
+`CMakeLists.txt` in the repository root):
+
+```bash
+# inside your ESP-IDF project root
+git clone https://github.com/toddpan/xiaozhi-esp32-mcp.git components/xiaozhi_mcp
+# add "xiaozhi_mcp" to the REQUIRES list of your main component, then:
+idf.py build
+```
+
+A ready-to-build project is available under
+[`examples/ESP-IDF-Example/`](examples/ESP-IDF-Example/) — clone this
+repository, run the commands from that directory and flash. Arduino-style
+`setup()`/`loop()` code works unchanged (see the example's `main.cpp`).
+
+## Troubleshooting
+
+**`fatal error: WebSocketsClient.h: No such file or directory`**
+The `WebSockets` dependency is missing. Install it from the Library Manager
+("WebSockets" by Markus Sattler), or reinstall this library through the
+Library Manager so its dependencies are installed automatically (fixed since
+v0.0.11, issue #1).
+
+**`fatal error: WiFi.h: No such file or directory` (PlatformIO)**
+This error comes from an incomplete/broken `espressif32` platform installation
+on your machine — even the WebSockets library fails to find `WiFi.h` in this
+state. Remove the cached platform and reinstall it:
+
+```bash
+rm -rf ~/.platformio/packages/framework-arduinoespressif32
+pio pkg install -e <your_env>   # or just rebuild: pio run
+```
+
+**`createNestedObject` / `DynamicJsonDocument` errors**
+Use this library v0.0.11 or later: it compiles with both ArduinoJson 6 and 7.
 
 ## Quick Start
 
@@ -278,16 +356,23 @@ Used to parse tool parameters:
 ```cpp
 ToolParams(const String& json);
 bool isValid() const;
-String getString(const String& key) const;
-int getInt(const String& key, int defaultValue = 0) const;
-bool getBool(const String& key, bool defaultValue = false) const;
-float getFloat(const String& key, float defaultValue = 0.0f) const;
+
+// Generic typed access (works for String/int/bool/float/...)
+template<typename T> T get(const String& key, T defaultValue) const;
+
+// Fine-grained access
+bool contains(const String& key) const;
+JsonVariantConst getJsonValue(const String& key) const;
+JsonArrayConst getJsonArray(const String& key) const;
+bool isArray(const String& key) const;
+size_t getArraySize(const String& key) const;
+bool isJsonObject() const;
+bool isJsonArray() const;
+String getDebugJson() const;
+
+// Factory: build a ToolParams from any JSON variant (array element, nested object...)
+static ToolParams fromVariant(const JsonVariantConst& variant);
 ```
-
-## Examples
-
-- **BasicExample**: Basic connection and tool registration example
-- **SmartSwitchExample**: Smart switch control example
 
 ## Related Projects
 If you need a more complete smart home solution, we recommend the ha-esp32 project.
@@ -295,7 +380,24 @@ If you need a more complete smart home solution, we recommend the ha-esp32 proje
 - Provides an MCP interface, supports large-scale model calls, and enables unified control of home devices.
 - Project Address: https://gitee.com/panzuji/ha-esp32
 
+## Examples
+
+- **BasicExample**: Basic connection and tool registration example
+- **SmartSwitchExample**: Smart switch control example
+- **XiaozhiEsp32MCP**: Full example connecting to the Xiaozhi platform
+- **ESP-IDF-Example**: Pure ESP-IDF (v5.x) project using the library as an IDF
+  component (Arduino core as managed component)
+
 ## Version History
+- v0.0.11: Fixed corrupted string literals that broke compilation (issue #6);
+  declared `ArduinoJson`/`WebSockets` in `library.properties` so the Arduino
+  Library Manager installs dependencies automatically (issue #1); added
+  ArduinoJson 7 compatibility (`createNestedObject`/`DynamicJsonDocument`);
+  fixed `ToolResponse(const char*, bool)` overload ambiguity; fixed
+  `ToolParams::get<T>()` always returning the default value (const-view
+  lookup bug); added ESP-IDF v5.x support with managed-component manifest and
+  a native ESP-IDF example (issue #2); added `platformio.ini` to every
+  example; removed leaked credentials from the Xiaozhi example.
 - v1.0.0: Initial version, supporting basic WebSocket connections and tool registration.
 
 ## License
